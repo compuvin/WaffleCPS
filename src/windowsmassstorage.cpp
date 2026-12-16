@@ -9,9 +9,9 @@
 #include <setupapi.h>
 
 #include <algorithm>
-#include <cwchar>
 #include <cwctype>
 #include <iomanip>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -45,14 +45,14 @@ bool belongsToUsbDevice(DEVINST node, const std::wstring &prefix)
 
 std::wstring diskPath(uint16_t vendorId, uint16_t productId)
 {
-    wchar_t id[32] = {};
-    constexpr auto capacity = sizeof(id) / sizeof(id[0]);
-    const int written = std::swprintf(id, capacity, L"USB\\VID_%04X&PID_%04X",
-                                     static_cast<unsigned int>(vendorId),
-                                     static_cast<unsigned int>(productId));
-    if (written < 0 || static_cast<std::size_t>(written) >= capacity)
+    std::wostringstream id;
+    id.imbue(std::locale::classic());
+    id << std::uppercase << std::hex << std::setfill(L'0')
+       << L"USB\\VID_" << std::setw(4) << static_cast<unsigned int>(vendorId)
+       << L"&PID_" << std::setw(4) << static_cast<unsigned int>(productId);
+    if (!id)
         throw std::runtime_error("Cannot format Windows radio USB device ID");
-    const std::wstring prefix(id, static_cast<std::size_t>(written));
+    const std::wstring prefix = id.str();
     HDEVINFO devices = SetupDiGetClassDevsW(&GUID_DEVINTERFACE_DISK, nullptr, nullptr,
                                              DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
     if (devices == INVALID_HANDLE_VALUE) throw std::runtime_error(winError("Enumerate Windows disks"));
