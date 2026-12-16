@@ -46,8 +46,13 @@ bool belongsToUsbDevice(DEVINST node, const std::wstring &prefix)
 std::wstring diskPath(uint16_t vendorId, uint16_t productId)
 {
     wchar_t id[32] = {};
-    std::swprintf(id, sizeof(id) / sizeof(id[0]), L"USB\\VID_%04X&PID_%04X", vendorId, productId);
-    const std::wstring prefix(id);
+    constexpr auto capacity = sizeof(id) / sizeof(id[0]);
+    const int written = std::swprintf(id, capacity, L"USB\\VID_%04X&PID_%04X",
+                                     static_cast<unsigned int>(vendorId),
+                                     static_cast<unsigned int>(productId));
+    if (written < 0 || static_cast<std::size_t>(written) >= capacity)
+        throw std::runtime_error("Cannot format Windows radio USB device ID");
+    const std::wstring prefix(id, static_cast<std::size_t>(written));
     HDEVINFO devices = SetupDiGetClassDevsW(&GUID_DEVINTERFACE_DISK, nullptr, nullptr,
                                              DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
     if (devices == INVALID_HANDLE_VALUE) throw std::runtime_error(winError("Enumerate Windows disks"));
